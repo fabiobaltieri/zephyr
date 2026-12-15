@@ -6,4 +6,11 @@
 # tree, you cannot use them in your own application.
 source "samples/subsys/usb/common/Kconfig.sample_usbd"
 
+config HCI_USB_LED_STATUS
+	bool "Use 4 LEDs to show BLE connection and data status"
+	select GPIO
+	help
+	  Enable 4-LED status indication for up to 4 BLE connections
+	  using led0..led3 devicetree aliases.
+
 source "Kconfig.zephyr"

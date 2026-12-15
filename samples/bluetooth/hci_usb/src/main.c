@@ -10,10 +10,18 @@
 
 #include <sample_usbd.h>
 
+#include "led_status.h"
+
 int main(void)
 {
 	struct usbd_context *sample_usbd;
 	int ret;
+
+	ret = hci_usb_led_status_init();
+	if (ret != 0) {
+		printk("Failed to initialize LED status (%d)\n", ret);
+		return ret;
+	}
 
 	sample_usbd = sample_usbd_init_device(NULL);
 	if (sample_usbd == NULL) {

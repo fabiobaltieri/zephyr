@@ -6,3 +6,4 @@ project(hci_usb)
 
 include(${ZEPHYR_BASE}/samples/subsys/usb/common/common.cmake)
 target_sources(app PRIVATE src/main.c)
+target_sources_ifdef(CONFIG_HCI_USB_LED_STATUS app PRIVATE src/led_status.c)
