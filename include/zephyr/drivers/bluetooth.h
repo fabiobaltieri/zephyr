@@ -33,6 +33,7 @@
 #include <zephyr/bluetooth/addr.h>
 #include <zephyr/bluetooth/hci_vs.h>
 #include <zephyr/device.h>
+#include <zephyr/sys/iterable_sections.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -274,12 +275,54 @@ __subsystem struct bt_hci_driver_api {
  * @return 0 on success or negative POSIX error number on failure.
  * @retval -ENOTCONN The HCI transport is not open.
  */
+/** @brief Callback structure for inspecting HCI driver packets. */
+struct bt_hci_cb {
+	/**
+	 * @brief Packet received from the HCI driver.
+	 *
+	 * Called from bt_hci_recv_err() before delivering @p buf to the
+	 * registered receive handler. Implementations must not modify or
+	 * unref @p buf and must not block.
+	 *
+	 * @param dev HCI device.
+	 * @param buf Received HCI packet starting with the H4 type byte.
+	 */
+	void (*recv)(const struct device *dev, const struct net_buf *buf);
+
+	/**
+	 * @brief Packet sent to the HCI driver.
+	 *
+	 * Called from bt_hci_send() before passing @p buf to the driver's
+	 * send() handler. Implementations must not modify or unref @p buf
+	 * and must not block.
+	 *
+	 * @param dev HCI device.
+	 * @param buf Transmitted HCI packet starting with the H4 type byte.
+	 */
+	void (*send)(const struct device *dev, const struct net_buf *buf);
+};
+
+/**
+ * @brief Register a callback structure for HCI driver packets.
+ *
+ * @param _name Name of callback structure.
+ */
+#define BT_HCI_CB_DEFINE(_name)							\
+	static const STRUCT_SECTION_ITERABLE(bt_hci_cb,				\
+						_CONCAT(bt_hci_cb_, _name))
+
 static inline int bt_hci_recv_err(const struct device *dev, struct net_buf *buf)
 {
 	struct bt_hci_driver_data *data = dev->data;
 
 	if (data->recv == NULL) {
 		return -ENOTCONN;
+	}
+
+	STRUCT_SECTION_FOREACH(bt_hci_cb, cb) {
+		if (cb->recv != NULL) {
+			cb->recv(dev, buf);
+		}
 	}
 
 	return data->recv(dev, buf);
@@ -434,6 +477,12 @@ static inline int bt_hci_close(const struct device *dev)
  */
 static inline int bt_hci_send(const struct device *dev, struct net_buf *buf)
 {
+	STRUCT_SECTION_FOREACH(bt_hci_cb, cb) {
+		if (cb->send != NULL) {
+			cb->send(dev, buf);
+		}
+	}
+
 	return DEVICE_API_GET(bt_hci, dev)->send(dev, buf);
 }
 
